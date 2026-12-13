@@ -12,14 +12,21 @@ ALLOWED_STATUS = {"Selected", "Reference", "Application-specific", "DNP", "TBD"}
 def lint(path: Path) -> list[str]:
     errors: list[str] = []
     with path.open(newline="", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
+        reader = csv.DictReader(f)
+        columns = reader.fieldnames or []
+        rows = list(reader)
     if not rows:
         return ["BOM is empty"]
-    missing = REQUIRED - set(rows[0])
+    if len(columns) != len(set(columns)):
+        return ["duplicate BOM column names"]
+    missing = REQUIRED - set(columns)
     if missing:
         return [f"missing columns: {', '.join(sorted(missing))}"]
     seen = set()
     for i, row in enumerate(rows, start=2):
+        if None in row or any(value is None for value in row.values()):
+            errors.append(f"line {i}: wrong number of columns")
+            continue
         ref = row["Reference"].strip()
         if not ref:
             errors.append(f"line {i}: empty Reference")
